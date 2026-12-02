@@ -59,14 +59,27 @@ public:
     nusynth::ArpChordSync& getArpChordSync() { return arpChordSync; }
 
     /** Plays a note straight into the engine (piano roll / chord keys audition), bypassing arp, clip and chord memory. */
-    void auditionNote (int note, bool on, int velocity = 100)
+void auditionAllOff()
+{
+    for (int note = 0; note < 128; ++note)
+        auditionNote(note, false);
+}
+
+int midiCcOf(const juce::String& id) const
+{
+    auto* parameter = apvts.getParameter(id);
+
+    if (parameter == nullptr)
+        return -1;
+
+    for (int cc = 0; cc < 128; ++cc)
     {
-        auto m = on ? juce::MidiMessage::noteOn (1, note, (juce::uint8) velocity)
-                    : juce::MidiMessage::noteOff (1, note);
-        m.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
-        auditionCollector.addMessageToQueue (m);
+        if (ccMap[(size_t) cc].load() == parameter)
+            return cc;
     }
 
+    return -1;
+}
     // ---- knob right-click: Lock Parameter (keeps its value when a preset / AI sound is loaded) and MIDI Learn (CC -> parameter)
     bool isLocked (const juce::String& id) const { const juce::ScopedLock sl (lockCs); return lockedIds.contains (id); }
     void setLocked (const juce::String& id, bool on)
