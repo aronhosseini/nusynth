@@ -25,7 +25,7 @@ public:
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    bool isBusesLayoutSupported (const BusesLayout&) const override;
+    bool isBusesLayoutSupported (const BusesLayout& ) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -60,12 +60,12 @@ public:
 
     /** Plays a note straight into the engine (piano roll / chord keys audition), bypassing arp, clip and chord memory. */
     void auditionNote (int note, bool on, int velocity = 100)
-{
-    auto m = on ? juce::MidiMessage::noteOn (1, note, ...)
-                : juce::MidiMessage::noteOff (1, note);
-    m.setTimeStamp(...);
-    auditionCollector.addMessageToQueue(m);
-}
+    {
+        auto m = on ? juce::MidiMessage::noteOn (1, note, (juce::uint8) velocity)
+                    : juce::MidiMessage::noteOff (1, note);
+        m.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+        auditionCollector.addMessageToQueue (m);
+    }
 
     // ---- knob right-click: Lock Parameter (keeps its value when a preset / AI sound is loaded) and MIDI Learn (CC -> parameter)
     bool isLocked (const juce::String& id) const { const juce::ScopedLock sl (lockCs); return lockedIds.contains (id); }
@@ -77,7 +77,7 @@ public:
     void startMidiLearn (const juce::String& id) { learnTarget.store (apvts.getParameter (id)); }
     void cancelMidiLearn() { learnTarget.store (nullptr); }
     bool isLearning (const juce::String& id) const { auto* p = learnTarget.load(); return p != nullptr && p == apvts.getParameter (id); }
-    int midiCcOf (const juce::String& id) const
+    int midiCCOf (const juce::String& id) const
     {
         auto* p = apvts.getParameter (id);
         for (int c = 0; c < 128; ++c) if (p != nullptr && ccMap[(size_t) c].load() == p) return c;
@@ -88,12 +88,12 @@ public:
         auto* p = apvts.getParameter (id);
         for (auto& m : ccMap) if (m.load() == p) m.store (nullptr);
     }
-    std::function<void (int dest)> onShowInMatrix;                    // set by the editor: switch to the OTHER page and highlight the routing of a destination
+    std::function<void (int dest)> onShowInMatrix;                       // set by the editor: switch to the OTHER page and highlight the routing of a destination
     void syncShapesFromState();
     void requestPanic() { panicRequested.store (true); }
-    std::atomic<float> peakL { 0.0f }, peakR { 0.0f };               // output meter
-    std::atomic<juce::uint64> heldLo { 0 }, heldHi { 0 };            // notes currently sent to the engine (keyboard display)
-    std::atomic<float> uiVelocity { 0.8f };                          // velocity used by the on-screen keyboard
+    std::atomic<float> peakL { 0.0f }, peakR { 0.0f };                // output meter
+    std::atomic<juce::uint64> heldLo { 0 }, heldHi { 0 };               // notes currently sent to the engine (keyboard display)
+    std::atomic<float> uiVelocity { 0.8f };                           // velocity used by the on-screen keyboard
 
     // on-screen keyboard / wheels feed MIDI through the collector (thread safe)
     juce::MidiKeyboardState keyboardState;
@@ -128,7 +128,7 @@ private:
     bool clipWasActive = false, clipRestart = false, recWas = false;
     int clipHeldCount = 0, lastPreview = -1;
     double recBeat = 0.0;
-    std::map<int, std::pair<double, int>> recOpen;       // pitch -> (start beat, velocity)
+    std::map<int, std::pair<double, int>> recOpen;      // pitch -> (start beat, velocity)
     void processClip (const juce::MidiBuffer& in, juce::MidiBuffer& out, int numSamples, double bpm);
     void captureLocked();
     void restoreLocked();
@@ -145,7 +145,7 @@ private:
     juce::MidiBuffer shifted;
     nusynth::PresetManager presets;
     nusynth::UndoHistory undo;
-    nusynth::PromptBridge promptBridge;   // declared last -> destroyed first
+    nusynth::PromptBridge promptBridge;  // declared last -> destroyed first
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NuSynthAudioProcessor)
 };
